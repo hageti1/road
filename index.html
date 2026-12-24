@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>舗装マン日誌 前田(まえた)道路 出世シミュレーター</title>
+<meta name="claude:search" content="架空の道路舗装会社、前田(まえた)道路の社員になる3Dシミュレーターゲーム。名前を登録し、現場作業や管理職の判断を重ねて平社員から支店長を目指す。クラウドセーブ対応の長編。">
+<style>
+:root{color-scheme:light dark;--bg:#e9ebe8;--ink:#1c2226;--sub:#555f66;--line:#f2b705}
+@media(prefers-color-scheme:dark){:root{--bg:#242a2e;--ink:#eef0ec;--sub:#aab3b9}}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.6 "Hiragino Sans","Noto Sans JP",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.p{position:fixed;background:var(--bg);border-top:4px solid var(--line);padding:8px 12px}
+#hud{top:env(safe-area-inset-top,0);left:0;right:0;border-top:0;border-bottom:4px solid var(--line);font-size:13px}
+#todo{font-weight:700;font-size:15px}
+#modal{left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,88vw);max-height:76vh;overflow:auto;display:none;touch-action:pan-y;z-index:3}
+button{font:inherit;display:block;width:100%;margin:8px 0;padding:11px;border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:4px;text-align:left}
+#act{position:fixed;right:16px;bottom:calc(30px + env(safe-area-inset-bottom,0px));width:150px;text-align:center;background:var(--line);color:#1c2226;font-weight:700;display:none}
+#stick{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:#0004;border:2px solid #fff8}
+#knob{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:#fffc}
+small{color:var(--sub)}input{font:inherit;width:100%;box-sizing:border-box;padding:10px;user-select:text;-webkit-user-select:text;touch-action:auto}
+</style></head><body>
+<div class="p" id="hud"><div id="stat"></div><div id="todo"></div></div>
+<div id="stick"><div id="knob"></div></div><button id="act"></button>
+<div class="p" id="modal"></div>
+<script>onerror=(m,u,l)=>{document.getElementById('todo').textContent=`エラー: ${m} (${l}行)`}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(55,1,.1,500);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}size();onresize=size;
+const hemi=new THREE.HemisphereLight(0xffffff,0x556644,.7),sun=new THREE.DirectionalLight(0xffffff,.7);
+sun.position.set(30,50,20);sun.castShadow=true;const sc=sun.shadow.camera;sc.left=sc.bottom=-60;sc.right=sc.top=60;sun.shadow.mapSize.set(2048,2048);S.add(hemi,sun);
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+function add(geo,c,x,y,z,p=S){const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const box=(w,h,d,c,x,y,z,p)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,p);
+const cyl=(r,h,c,x,y,z,p)=>add(new THREE.CylinderGeometry(r,r,h,18),c,x,y,z,p);
+function sign(t,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle='#14532d';g.fillRect(0,0,512,96);g.fillStyle='#fff';g.font='bold 48px sans-serif';g.textAlign='center';g.fillText(t,256,65);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.position.set(x,y,z);s.scale.set(10,1.9,1);S.add(s)}
+function person(x,z,vest,p=S){const g=new THREE.Group();g.position.set(x,0,z);box(.3,.9,.35,0x26303a,-.22,.45,0,g);box(.3,.9,.35,0x26303a,.22,.45,0,g);box(.9,1,.5,vest,0,1.4,0,g);box(.92,.12,.52,0xeeeeee,0,1.35,0,g);add(new THREE.SphereGeometry(.34,14,10),0xe8b98f,0,2.2,0,g);add(new THREE.SphereGeometry(.4,14,8,0,7,0,1.6),0xf4f4f4,0,2.3,0,g);p.add(g);return g}
+// 地面と道路
+box(160,1,160,0x7d9461,0,-.5,0);box(160,.05,9,0x4a4d50,0,.02,0);box(9,.05,110,0x4a4d50,0,.03,0);
+for(let i=-76;i<78;i+=6)box(3,.02,.2,0xeeeeee,i,.07,0);
+// 営業所
+box(14,7,9,0xd8d6cc,-24,3.5,-18);for(let i=0;i<5;i++)for(let j=0;j<2;j++)box(1.6,1.4,.1,0x5d86a6,-29+i*2.6,2.2+j*3,-13.45);sign('営業所',-24,9,-14);
+// 合材工場
+for(let i=0;i<4;i++){box(3,3,3,0x9aa0a3,17+i*3.4,1.5,-28);cyl(1.4,7,0xc9ccc8,17+i*3.4,8,-28)}
+const drum=cyl(1.8,11,0xb5582f,23,3,-19);drum.rotation.z=1.45;cyl(.8,16,0x777777,32,8,-19);
+[[15,0x333333],[20,0x444444],[25,0x6b5f52]].forEach(a=>add(new THREE.ConeGeometry(2.6,3,12),a[1],a[0],1.5,-38));sign('合材工場',24,14,-24);
+// 市役所と住宅
+box(12,9,8,0xc4b5a0,-26,4.5,24);sign('市役所(発注者)',-26,11,24);
+for(let i=0;i<3;i++){box(5,4,5,0xe9dcc3,12+i*8,2,40);add(new THREE.ConeGeometry(4,2.4,4),0x8a3b2e,12+i*8,5.2,40).rotation.y=.785}sign('近隣の住民宅',20,8,39);
+// 工事現場
+const RX=24,RZ=10;box(10,.1,38,0x2b2b2b,RX,.08,RZ+10);
+for(let i=0;i<10;i++){add(new THREE.ConeGeometry(.45,1.2,10),0xff6a13,RX-6,.6,RZ-7+i*4);add(new THREE.ConeGeometry(.45,1.2,10),0xff6a13,RX+6,.6,RZ-7+i*4)}
+box(5,2,3,0xf2b705,RX+10,1.6,RZ+6);box(2,1.5,3.6,0x333333,RX+10,3,RZ+7);box(5.6,.8,3.4,0x222222,RX+10,.4,RZ+6);sign('舗装工事現場',RX+8,7,RZ);
+const roller=new THREE.Group();[-1.6,1.6].forEach(z=>cyl(.9,3.8,0x8d9499,0,.9,z,roller).rotation.z=1.5708);box(3,1,3.4,0xf2b705,0,2,0,roller);box(1.6,1.4,1.4,0x333333,0,3.2,0,roller);roller.position.set(RX+10,0,RZ+18);S.add(roller);
+const crew=[person(-20,-11,0x2457a7),person(19,-13,0xf2b705),person(17,9,0xc6e000),person(31,14,0xc6e000),person(-22,30,0x555555),person(18,35,0x9b4d6a)];
+const me=person(-24,-7,0xc6e000);
+const marker=add(new THREE.ConeGeometry(.8,1.6,4),0xff2d55,0,5,0);marker.rotation.x=Math.PI;
+const spot={office:[-24,-10,'営業所'],plant:[22,-13,'合材工場'],site:[17,6,'工事現場'],city:[-24,31,'市役所'],home:[20,34,'住民宅']};
+// 仕事: [場所,名前,状況,選択肢(先頭が正解),解説,評価軸]
+const Q=(at,n,t,o,w,k)=>({at,n,t,o,w,k});
+const roll=n=>({at:'site',n,game:'roll'});
+const DAYS=[
+['4月。入社して営業所の工事課に配属。','所長「まず現場を覚えろ。安全が一番だ」',[
+Q('office','朝礼','所長から「今日の目標を一言」と振られた。',['「後退する重機の後ろに入らないことを徹底します」','「とにかく早く終わらせます」','「特にありません」'],'具体的な行動目標が事故を防ぐ。','安'),
+Q('site','KY活動(危険予知)','ダンプが後退して合材を降ろす作業。対策は?',['誘導員を配置し、合図と立入禁止範囲を全員で確認','運転手のミラー確認に任せる','作業員が各自で気をつける'],'人と重機を分け、合図者を決める。','安'),
+Q('office','日報','今日の作業数量を書く。施工量が予定より少なかった。',['実績を正直に書き、理由も添える','予定どおりの数量を書く','空欄で出す'],'日報は原価と工程の土台。','信')]],
+['社外: 原油高でアスファルト価格が上昇中。','先輩「丁張りがずれたら全部ずれるぞ」',[
+{at:'site',n:'測量(レベル)',game:'aim'},
+Q('plant','合材の出荷確認','加熱アスファルト混合物の出荷温度。適切なのは?',['おおむね150〜170℃','80〜90℃','230℃以上'],'低いと締固め不足、高すぎると劣化する。','品'),
+roll('舗装の転圧')]],
+['社内: 人手不足で残業が増えがち。住民から電話あり。','主任「切削オーバーレイだ。段取り八分」',[
+Q('home','苦情対応','「夜の工事がうるさくて眠れない!」',['まず謝罪して話を聞き、作業時間と対策を説明して上司に共有','「役所の許可があるので」と帰る','独断で工事中止を約束する'],'傾聴、説明、共有。守れない約束はしない。','信'),
+Q('site','施工の順序','切削オーバーレイの正しい順序は?',['切削→清掃→タックコート→敷均し→転圧','敷均し→切削→清掃→転圧','タックコート→切削→転圧→敷均し'],'タックコートで新旧の層を接着する。','品'),
+Q('office','写真管理','転圧温度の写真を撮り忘れた。',['すぐ上司に報告し、代わりの記録と再発防止を相談','昨日の写真の黒板を書き換える','黙っておく'],'写真の偽装は会社の信用を失う。','信')]],
+['社外: 公共工事の発注が年度内に集中。合材工場は大忙し。','工場長「製造と現場、両方の目を持て」',[
+Q('plant','再生合材','回収したアスファルト塊の扱いは?',['破砕・分級し、品質を確認して再生骨材に使う','そのまま埋め立てる','検査せず新材に混ぜる'],'舗装は資源循環が重要な事業。','品'),
+Q('plant','出荷の段取り','現場まで1時間の渋滞予報。',['出発を調整し、シート保温して現場と到着時刻を共有','いつもどおり出して現場で考える','温度を限界まで上げる'],'合材は「冷める製品」。','原'),
+roll('午後の舗設')]],
+['社外: 値上げの必要性が業界で話題に。','所長「利益は大事だ。だが越えてはいけない線がある」',[
+Q('office','他社からの誘い','他社の担当者「合材の値上げ、うちと時期と幅を合わせませんか」',['きっぱり断って退席し、法務・コンプライアンス窓口に報告','情報交換だけならと聞いておく','口約束だけする'],'価格の相談は独禁法違反。実際の業界でも2019年に合材の価格カルテルが処分されている。','信'),
+Q('office','原価管理','材料費が上がり赤字になりそう。',['根拠資料を作り、発注者や顧客に自社単独で価格協議','舗装厚を薄くする','下請けに一方的に負担させる'],'品質を削らず、自社の判断で交渉する。','原'),
+Q('city','発注者協議','現場で想定外の軟弱な路床が出た。',['写真と試験結果を示し、施工前に協議して書面に残す','勝手に工法を変える','そのまま舗装する'],'設計変更は協議と記録が基本。','信')]],
+['12月。気温が下がり合材がすぐ冷える。夜間工事。','先輩「冬は1分が勝負だ」',[
+Q('site','交通規制','片側交互通行の夜間工事。',['予告看板・照明・誘導員を規制計画どおりに配置','車が少ないので看板を省く','作業員1人に誘導を兼務させる'],'第三者事故は絶対に防ぐ。','安'),
+Q('site','寒冷期の舗設','気温3℃。品質を守るには?',['保温運搬し、敷均し後すぐ転圧する','冷めてから転圧する','水を大量にまいて転圧する'],'温度低下が速いほど締固め時間が短い。','品'),
+roll('夜間の転圧')]],
+['年度末。出来形と品質の検査。','主任「検査は日々の積み重ねの答え合わせだ」',[
+Q('site','締固め度','現場コアの締固め度。一般的な合格の目安は?',['基準密度の94%以上','50%以上','70%以上'],'密度不足は早期のわだち・ひび割れにつながる。','品'),
+Q('site','交通開放','舗装を開放してよい表面温度の目安は?',['50℃以下','120℃','90℃'],'高温で開放すると変形しやすい。','品'),
+Q('city','竣工検査','検査官に一部の出来形のばらつきを指摘された。',['記録を示して正直に説明し、必要な手直しを提案','測定値を直して再提出','下請けのせいにする'],'誠実な対応が次の受注につながる。','信')]]];
+const NAMES={安:'安全',品:'品質',信:'信頼',原:'原価'};
+
+const RANKS=['平社員','主任','係長','工事課長','副所長','営業所長','副支店長','支店長','本社部長','執行役員','社長'];
+const NEED=[10,12,14,15,16,18,20,20,22,24];
+const M=(at,n,t,a,b,c,w,k)=>Q(at,n,t,[a,b,c],w,k);
+const MID=[
+M('office','工程会議','雨で3日遅れた。どうする?','工程を組み直し、発注者と協力会社に早めに相談','休日なしで取り戻させる','遅れを報告しない','早い共有が無理な突貫を防ぐ。','信'),
+M('office','部下の育成','新人が同じミスを繰り返す。','一緒に手順を確認し、理由まで教える','皆の前で叱る','仕事を取り上げる','理由が分かると応用が利く。','信'),
+M('office','実行予算','着工前にすることは?','数量と単価を積み上げ、リスクも見込む','前回の予算を写す','着工後に考える','予算は現場の設計図。','原'),
+M('site','安全パトロール','重機の近くに人が立ち入っている。','作業を止め、区画と合図を直してから再開','あとで注意する','見なかったことにする','危険はその場で止める。','安'),
+M('office','労務管理','部下の残業が急増している。','業務を配分し直し、応援を上に要請','記録を短くつけさせる','本人の頑張りに任せる','時間外労働には上限規制がある。','安'),
+M('plant','品質不良','合材の粒度が基準から外れた。','出荷を止め、原因を調べて調整','黙って出荷','試験値を書き換える','不良は元で止める。','品'),
+M('city','技術提案','総合評価の入札。何を出す?','現場の条件に合う具体的で実行できる提案','できない約束を並べる','他社から提案を聞き出す','実行できる提案が評価される。','信'),
+M('home','地元説明会','通学路で長期の工事。','通学時間の対策を示し、意見を聞いて反映','決定事項だけ配る','開かずに着工','先に聞けば苦情が減る。','信')];
+const TOP=[
+M('office','年度方針','営業所の目標をどう決める?','安全と品質を土台に、根拠ある受注と利益の計画','売上だけ倍にする','前年の紙を配る','数字には根拠と守るべき線が要る。','原'),
+M('office','内部通報','部下が不正の疑いを打ち明けた。','通報者を守り、定められた窓口で調査','本人に口止め','犯人探しをする','通報者保護が組織を守る。','信'),
+M('city','入札の誘惑','「今回は譲ってほしい」と他社から電話。','断って記録し、法務に報告','次回の約束と交換','聞き流して合わせる','受注調整は独禁法違反。','信'),
+M('plant','設備投資','古い合材プラントの更新判断。','需要予測、環境性能、採算を比べて決める','壊れるまで使う','根拠なく最新型を買う','投資は長期の視点で。','原'),
+M('office','重大事故','管内で事故発生の一報。','救護と二次災害防止を指示し、速やかに報告','原因が分かるまで伏せる','担当者に任せて帰る','人命、二次災害防止、報告の順。','安'),
+M('office','人材確保','若手の離職が続く。','面談で原因をつかみ、休日と育成を改善','根性が足りないと言う','求人の条件を盛る','働き続けられる職場が力になる。','安'),
+M('home','災害対応','大雨で道路が陥没。自治体から要請。','安全を確認して体制を組み、応急復旧','翌週に回す','準備なしで全員向かわせる','地域の道を守る仕事。','品'),
+M('plant','環境対応','CO2削減を求められている。','中温化合材や再生材を品質確認しつつ広げる','数字だけ良く見せる','何もしない','環境と品質を両立させる。','品')];
+const BASE=DAYS.flatMap(d=>d[2]).filter(q=>!q.game);
+const HQ=[
+M('office','全社安全方針','支店ごとに事故の傾向が違う。','現場の事故情報を集め、原因に合う対策を全社で共有','標語を増やすだけ','事故を公表した支店を責める','原因に合う対策が効く。','安'),
+M('office','経営会議','利益目標に届かない見込み。','根拠を示して見通しを修正し、改善策を出す','数字の付け替えを指示','現場に無理を押し付ける','誠実な開示が信用を守る。','信'),
+M('office','新技術への投資','ICT施工を広げたい。','試行現場で効果を測り、教育と一緒に展開','全現場に一斉強制','様子見を続ける','道具は使う人の準備とセット。','品'),
+M('city','株主への説明','資材高の影響を問われた。','影響額と対策を正直に説明','影響はないと言い切る','回答を避ける','説明責任は経営の仕事。','原'),
+M('office','不祥事対応','一部の支店で試験値の改ざんが発覚。','事実を調査し、関係先へ報告して再発防止','担当者だけ処分して伏せる','時間が経つのを待つ','隠すと被害と不信が広がる。','信')];
+const CITY={大都市:{pen:7,note:'発注が多く、協力会社も集めやすい'},地方都市:{pen:10,note:'標準的。地域との付き合いが大事'},'山間・雪国':{pen:13,note:'移動も除雪も大変。やり直しがきかない'},本社:{pen:11,note:'会社全体を見る'}};
+const poolOf=r=>r<2?BASE:r<5?MID:r<8?TOP:HQ;
+const fresh=()=>({city:'地方都市',rel:50,off:{cash:3000,staff:10,morale:60},name:'',day:1,rankDay:0,rank:0,task:0,plan:null,v:{安:50,品:50,信:50,原:50},ts:0});
+let G=fresh(),cloud=null,cloudState='確認中',chain=Promise.resolve();
+const winter=()=>[8,9,10].includes(Math.floor((G.day+2)/20)%12);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function save(){G.ts=Date.now();const d=JSON.parse(JSON.stringify(G));try{localStorage.setItem('maeta',JSON.stringify(d))}catch(e){}
+if(cloud)chain=chain.then(()=>cloud.set(d)).then(()=>{cloudState='クラウド保存済'},()=>{cloudState='クラウド保存失敗(端末に保存)'}).then(hud)}
+function shuffle(a){return a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1])}
+function plan(){const r=G.rank,pool=poolOf(r);if(G.plan&&G.plan.every(p=>typeof p==='string'||pool[p]))return;G.task=0;const ids=shuffle(pool.map((_,i)=>i)).slice(0,r<2?3:4);
+G.plan=ids;if(r<2)G.plan.splice(1,0,G.day%2?'roll':'aim');else if(r<4&&G.day%4===0)G.plan[0]='roll';if(r>=5&&r<8&&G.day%3===0)G.plan.unshift('mg')}
+function cur(){if(!G.name||!G.plan)return null;const p=G.plan[G.task];if(p==='roll')return roll('舗装の転圧');if(p==='aim')return{at:'site',n:'測量(レベル)',game:'aim'};if(p==='mg')return{at:'office',n:'営業所の管理',game:'mg'};return poolOf(G.rank)[p]}
+function hud(){const m=Math.floor((G.day+2)/20);$('stat').textContent=`${G.name} ${RANKS[G.rank]}  ${Math.floor((m+3)/12)+1}年目${(m+3)%12+1}月 ${G.day}日目 ${G.city}勤務 つながり${Math.round(G.rel)}  `+Object.keys(G.v).map(k=>NAMES[k]+Math.round(G.v[k])).join(' ')+`  [${cloudState}]`;
+const q=cur();if(mode==='walk')$('todo').textContent=q?`次の仕事: ${q.n}(${spot[q.at][2]})`:'';if(q){marker.position.x=spot[q.at][0];marker.position.z=spot[q.at][1]}}
+function show(html,btns){busy=true;const m=$('modal');m.innerHTML=html;btns.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{m.style.display='none';busy=false;f&&f()};m.append(b)});m.style.display='block';m.scrollTop=0}
+const NEWS=['原油高で合材の原価が上昇中。','公共工事の発注が集中している。','人手不足で協力会社の確保が難しい。','大雨の予報。工程に注意。','近隣から工事への関心が高い。','合材工場はフル稼働。','社内で安全強化月間が始まった。'];
+function brief(){plan();save();hud();show(`<h3>${G.day}日目の朝</h3><p>社外: ${winter()?'冬場。合材がすぐ冷える。':NEWS[G.day%NEWS.length]}</p><p>${esc(G.name)}さん(${RANKS[G.rank]})の本日の仕事は${G.plan.length}件です。</p>`,[['出勤する']])}
+function score(k,n){G.v[k]=Math.max(0,Math.min(100,G.v[k]+n))}
+function next(){G.task++;if(G.task<G.plan.length){save();hud();return}
+for(const k in G.v)G.v[k]-=(G.v[k]-50)*.08;G.day++;G.rankDay++;G.task=0;G.plan=null;save();hud();
+if(G.rank<10&&G.rankDay>=NEED[G.rank])return review();if(G.day%4===0)return after();show('<h3>退勤</h3><p>お疲れさまでした。進み具合は保存しています。ここで休んでも大丈夫です。</p>',[['翌日へ',brief]])}
+function review(){const v=Object.values(G.v),a=v.reduce((x,y)=>x+y)/4,ok=a>=65&&Math.min(...v)>=45;
+if(ok){G.rank++;G.rankDay=0}else G.rankDay-=4;save();hud();
+show(`<h3>人事面談</h3><p>${ok?`辞令「${esc(G.name)}を${RANKS[G.rank]}に任ずる」`:'「今回は見送り。あと4日、苦手を固めよう」'}</p><p>総合評価 ${Math.round(a)}点(昇進には65点以上、各項目45以上)</p>${G.rank===10?'<p>社長に就任しました。長い道のりでした。この先も勤務を続けられます。</p>':''}`,[['次へ',ok&&[2,4,5,6,7].includes(G.rank)?transfer:ok&&G.rank===8?()=>{G.city='本社';save();deco();brief()}:brief]])}
+function transfer(){const go=c=>()=>{G.city=c;G.rel=Math.max(30,G.rel-15);save();deco();brief()};
+show('<h3>転勤の辞令</h3><p>次の勤務地の希望を出してください。転勤すると、つながりは一から築き直しに近くなります。</p><small>「所長の友人いわく、大きい都市の方が簡単らしい」を難易度に反映しています。実際は地域や時期で違います。</small>',['大都市','地方都市','山間・雪国'].map(c=>[c+':'+CITY[c].note,go(c)]))}
+const AFTER=[
+['飲み会の誘い','工事課の打ち上げ。明日は朝から現場。',[['一次会で帰り、皆にお礼を言う',6,'安',3],['朝まで付き合う',8,'安',-10],['理由を伝えて欠席し、昼に声をかける',1,'安',4]]],
+['後輩との飲み','後輩は酒が飲めない様子。',[['好きな飲み物でいいと伝え、話を聞く',7,'信',4],['場の空気だと言って勧める',-12,'信',-10]]],
+['下請け(協力会社)との付き合い','舗装班の社長「次の現場、単価が厳しい」',[['内訳を一緒に確認し、書面で協議する',9,'信',4],['「嫌なら他に頼む」と押し切る',-15,'信',-12],['口約束で後払いにする',-6,'原',-10]]],
+['元請けからの依頼','当社が下請けの現場。契約外の追加作業を頼まれた。',[['範囲と費用、工期を書面で確認して受ける',7,'原',5],['関係のため無償で全部やる',3,'原',-10],['話を聞かずに断る',-9,'信',-4]]],
+['発注者の担当者から','役所の担当者と駅前で会った。「一杯どう?」',[['丁重に断る',2,'信',5],['会社の経費でごちそうする',0,'信',-15]]]];
+function after(){const e=AFTER[G.day/4%AFTER.length|0];show(`<h3>退勤後: ${e[0]}</h3><p>${e[1]}</p>`,shuffle(e[2]).map(([t,r,k,n])=>[t,()=>{G.rel=Math.max(0,Math.min(100,G.rel+r));score(k,n);save();hud();show(`<h3>翌朝</h3><p>つながり ${r>0?'+':''}${r} / ${NAMES[k]} ${n>0?'+':''}${n}</p>`,[['翌日へ',brief]])}]))}
+function manage(){const o=G.off,big=G.city==='大都市'?1.2:G.city==='本社'?1:G.city==='地方都市'?1:.85;
+const run=(need,gain)=>()=>{const cap=o.staff+(G.rel>=60?2:0),over=need-cap,p=Math.round((gain-o.staff*25-(over>0?over*90:0))*big);o.cash+=p;o.morale=Math.max(0,Math.min(100,o.morale+(over>0?-over*4:3)));score('原',p>0?5:-8);score('安',over>2?-8:2);invest(p)};
+show(`<h3>営業所の管理</h3><p>資金 ${o.cash}万円、人員 ${o.staff}人、士気 ${o.morale}</p><p>どの受注で回しますか?つながりが60以上なら協力会社の応援で2人分増えます。</p>`,[['小型工事中心(必要8人)',run(8,420)],['中型を組み合わせる(必要12人)',run(12,720)],['大型工事を取る(必要17人)',run(17,1150)]])}
+function invest(p){const o=G.off,end=()=>{if(o.morale<30&&o.staff>5){o.staff--;o.morale+=10}save();next()};
+show(`<h3>収支 ${p>=0?'+':''}${p}万円</h3><p>次の一手は?</p>`,[['人を1人採用(300万円)',()=>{if(o.cash>=300){o.cash-=300;o.staff++}end()}],['休暇と面談を増やす(150万円)',()=>{if(o.cash>=150){o.cash-=150;o.morale=Math.min(100,o.morale+15)}end()}],['資金を残す',end]])}
+const town=new THREE.Group();S.add(town);
+function deco(){town.clear();const c=G.city;for(let i=0;i<22;i++){const x=-66+i*6.3,z=-48-(i%3)*4;if(c==='大都市'||c==='本社'){const h=10+(i*7)%19;box(4.5,h,4,[0x8fa3b0,0xb8b2a6,0x6d7f95][i%3],x,h/2,z,town)}else{const snow=c==='山間・雪国';add(new THREE.ConeGeometry(snow?6:2,snow?13+i%4*3:5,7),snow?(i%2?0xe8eef2:0x55705c):0x3f6b3a,x,snow?6:2.5,z,town)}}
+if(c==='本社'){box(9,30,7,0x5b7f9c,-44,15,-22,town)}}
+function register(){show('<h3>社員登録</h3><p>架空の会社「前田(まえた)道路」へようこそ。あなたの名前を入力してください。</p><input id="nm" maxlength="12" placeholder="例: 山田 太郎"><small>社長まで約170日分。1日数分で、何回にも分けて遊べます。人物と出来事は架空で、実在の会社とは関係ありません。</small>',[['入社する',()=>{const n=$('nm').value.trim();if(!n)return register();G=fresh();G.name=n;deco();brief()}]])}
+function menu(){if(!G.name)return register();show(`<h3>おかえりなさい、${esc(G.name)}さん</h3><p>${RANKS[G.rank]}、${G.day}日目(${cloudState})</p>`,[['続きから',()=>{plan();hud()}],['最初からやり直す',()=>show('<h3>本当に消しますか?</h3><p>今のデータは上書きされます。</p>',[['やめる',menu],['消して最初から',register]])]])}
+async function boot(){show('<h3>読み込み中</h3><p>セーブデータを確認しています。</p>',[]);let local=null,remote=null;
+try{local=JSON.parse(localStorage.getItem('maeta'))}catch(e){}
+const limit=p=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(Error('timeout')),10000))]);
+try{const db=window.claude?await limit(claude.use('db')):null,user=db?await limit(claude.use('user')):null;
+if(db&&user){const ref=db.doc('data/users/'+await limit(user.id())+'/save');const snap=await limit(ref.get());if(snap.exists)remote=JSON.parse(JSON.stringify(snap.data()));
+else if(snap.metadata&&snap.metadata.fromCache)throw Error('cache');cloud=ref;cloudState='クラウド接続'}else cloudState='端末保存のみ'}catch(e){cloudState='クラウド読込失敗(端末保存のみ)'}
+const best=[remote,local].filter(x=>x&&x.v).sort((p,q)=>q.ts-p.ts)[0];if(best)G={...fresh(),...best};deco();hud();menu()}
+function start(){const q=cur();if(q.game==='roll')return rollStart(q);if(q.game==='aim')return aimStart();if(q.game==='mg')return manage();
+const o=q.o.map((t,i)=>[t,i]).sort(()=>Math.random()-.5);
+show(`<h3>${q.n}</h3><p>${q.t}</p>`,o.map(([t,i])=>[t,()=>{const ok=i===0;score(q.k,ok?6:-CITY[G.city].pen);show(`<h3>${ok?'よくできた':'それはまずい'}</h3><p>${ok?'':'正しくは「'+q.o[0]+'」。'}${q.w}</p>`,[['次へ',next]])}]))}
+function aimStart(){let t=0;show('<h3>測量</h3><p>動く読み値が中央に来たら止める。</p><div style="position:relative;height:24px;border:2px solid"><i style="position:absolute;left:50%;width:3px;height:100%;background:#f2b705"></i><b id="nd" style="position:absolute;width:6px;height:100%;background:#ff2d55"></b></div>',[['ここで読み取る',()=>{clearInterval(id);const e=Math.abs(Math.sin(t))*50;score('品',e<8?10:e<20?3:-8);show(`<h3>誤差 ${Math.round(e)}mm</h3><p>${e<8?'正確だ。':'測り直しが必要になることもある。落ち着いて。'}</p>`,[['次へ',next]])}]]);const id=setInterval(()=>{t+=.07;const n=$('nd');if(n)n.style.left=(50+Math.sin(t)*49)+'%'},30)}
+function rollStart(q){show(`<h3>${q.n}</h3><p>ローラーで全面を2回ずつ締め固める。1回目は110℃以上、仕上げは70℃以上のうちに。黒い舗装が緑がかれば完了。</p>`,[['転圧開始',()=>{mode='roll';const cells=[];for(let i=0;i<4;i++)for(let j=0;j<12;j++){const x=RX-3.75+i*2.5,z=RZ-6+j*3;cells.push({x,z,n:0,in:false,m:box(2.35,.1,2.85,0x151515,x,.15,z)})}roller.position.set(RX-2.5,0,RZ-9);game={cells,temp:155,rate:winter()?2:1.5};hud()}]])}
+function rollStep(dt){const g=game;g.temp-=g.rate*dt;let done=0;for(const c of g.cells){const on=Math.abs(c.x-roller.position.x)<2&&Math.abs(c.z-roller.position.z)<2;if(on&&!c.in){if(c.n===0&&g.temp>=110)c.n=1;else if(c.n===1&&g.temp>=70)c.n=2;c.m.material.color.set([0x151515,0x8a6d1d,0x2f7d4f][c.n])}c.in=on;if(c.n===2)done++}
+$('todo').textContent=`合材 ${Math.round(g.temp)}℃  仕上がり ${Math.round(done/48*100)}%`;
+if(done===48||g.temp<70){const p=Math.round(done/48*100);g.cells.forEach(c=>S.remove(c.m));mode='walk';game=null;roller.position.set(RX+10,0,RZ+18);score('品',p>=94?12:p>=75?2:-12);hud();show(`<h3>仕上がり ${p}%</h3><p>${p>=94?'ムラのない良い舗装だ。':'締固め不足の箇所が残った。端から順に重ねて走ろう。'}</p>`,[['次へ',next]])}}
+let jx=0,jy=0,pid=null;const keys={},st=$('stick');
+function stick(e){const r=st.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.max(1,Math.hypot(x,y));jx=x/l;jy=y/l;$('knob').style.transform=`translate(${jx*38}px,${jy*38}px)`}
+st.onpointerdown=e=>{pid=e.pointerId;st.setPointerCapture(pid);stick(e)};st.onpointermove=e=>{if(e.pointerId===pid)stick(e)};
+st.onpointerup=st.onpointercancel=()=>{pid=null;jx=jy=0;$('knob').style.transform=''};
+onkeydown=e=>{keys[e.key.toLowerCase()]=1;if(e.key==='e'&&$('act').style.display==='block')$('act').click()};onkeyup=e=>keys[e.key.toLowerCase()]=0;
+$('act').onclick=start;
+let last=0;const cam=new THREE.Vector3();
+onerror=(m,u,l)=>{$('todo').textContent=`エラー: ${m} (${l}行) この表示を教えてください`};
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+const x=jx+((keys.d||keys.arrowright)?1:0)-((keys.a||keys.arrowleft)?1:0),z=jy+((keys.s||keys.arrowdown)?1:0)-((keys.w||keys.arrowup)?1:0);
+const o=mode==='roll'?roller:me;
+if(!busy){const sp=(mode==='roll'?8:13)*dt;o.position.x=Math.max(-70,Math.min(70,o.position.x+x*sp));o.position.z=Math.max(-55,Math.min(55,o.position.z+z*sp));if(mode==='walk'&&(x||z))me.rotation.y=Math.atan2(x,z);if(mode==='roll')rollStep(dt)}
+const q=cur(),near=mode==='walk'&&!busy&&q&&Math.hypot(me.position.x-spot[q.at][0],me.position.z-spot[q.at][1])<5;
+$('act').style.display=near?'block':'none';if(near)$('act').textContent=q.n+'をする';
+marker.visible=mode==='walk';marker.position.y=5+Math.sin(t/250)*.5;me.visible=mode==='walk';drum.rotation.x=t/600;
+const h=mode==='roll'?24:17;cam.set(o.position.x,h,o.position.z+(mode==='roll'?16:21));C.position.lerp(cam,.12);C.lookAt(C.position.x,1,C.position.z-(mode==='roll'?16:21));
+const night=G.day%9===8;S.background=new THREE.Color(night?0x141c33:0xaed3ea);hemi.intensity=night?.55:.7;sun.intensity=night?.3:.7;
+R.render(S,C);requestAnimationFrame(loop)}
+C.position.set(-24,17,14);requestAnimationFrame(loop);boot();
+</script></body></html>
